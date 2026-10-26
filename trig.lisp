@@ -1,5 +1,6 @@
 (uiop:define-package :ggs-benchmark/trig
-    (:use #:cl #:ggs))
+    (:use #:cl #:ggs)
+  (:export #:trig-all #:ast-size #:*problems*))
 
 (in-package #:ggs-benchmark/trig)
 
@@ -104,6 +105,11 @@
   ((* (- ?a ?b) (+ (+ (pow ?a 2) (* ?a ?b)) (pow ?b 2))) (- (pow ?a 3) (pow ?b 3)))
 
   const-fold)
+
+(define-analysis (ast-size :merge #'min-maybe)
+  ((?f ?x ?y) (+ 1 (ast-size ?x) (ast-size ?y)))
+  ((?f ?x) (+ 1 (ast-size ?x)))
+  ((?f) 1))
 
 (defvar *problems*
   '((:LHS (/ (* (SIN X) (SEC X)) (TAN X)) :RHS 1)
