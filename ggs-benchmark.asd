@@ -1,3 +1,8 @@
-(asdf:defsystem #:ggs-benchmarks
-  :depends-on (:ggs)
-  :components ((:file "trig")))
+(asdf:defsystem #:ggs-benchmark
+  :depends-on (:ggs :alexandria)
+  :serial t
+  :components ((:file "run")
+               (:module "trig"
+                :components ((:file "problem")))
+               (:module "caviar"
+                :components ((:file "problem")))))
