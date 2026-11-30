@@ -1,0 +1,45 @@
+(in-package #:cl-user)
+
+(defun count-form-loc (form)
+  (let ((*print-right-margin* 100))
+    (count #\newline (with-output-to-string (s) (pprint form s)))))
+
+(defun recognize-ggs-forms (form)
+  (when (consp form)
+    (case (car form)
+      (ggs:defrw*
+          (reduce #'+ (cddr form)
+                  :key (lambda (rule)
+                         (if (and (consp rule) (eq (cadr rule) :eval))
+                             (reduce #'+ (cddr rule) :key #'count-form-loc)
+                             0))))
+      (ggs:define-analysis
+          (reduce #'+ (cddr form)
+           :key (lambda (rule)
+                  (reduce #'+ (cdr rule) :key #'count-form-loc))))
+      (t (multiple-value-bind (result expanded-p) (macroexpand-1 form)
+           (and expanded-p (recognize-ggs-forms result)))))))
+
+(defun count-custom-loc (file &aux (count 0) (*package* *package*))
+  (with-open-file (s file)
+    (loop for form = (read s nil s)
+          until (eq form s)
+          do (when (consp form)
+               (case (car form)
+                 (in-package (setf *package* (find-package (cadr form))))
+                 ((uiop:define-package defpackage ggs-benchmark:defbenchmark))
+                 (t (incf count (or (recognize-ggs-forms form)
+                                    (count-form-loc form))))))))
+  count)
+
+(defun print-stats ()
+  "Print an org table of the benchmarks in the ggs-benchmark system."
+  (format t "| name | custom LoC | # instances |~%|-+-+-|~%")
+  (dolist (module (asdf:component-children (asdf:find-system "ggs-benchmark")))
+    (when (typep module 'asdf:module)
+      (let ((name (asdf:component-name module)))
+        (format t "| ~a | ~a | ~a |~%" name
+                (count-custom-loc (asdf:component-pathname (asdf:find-component module "problem")))
+                (length (getf (get (alexandria:make-keyword (string-upcase name))
+                                   'ggs-benchmark::benchmark)
+                              :instances)))))))

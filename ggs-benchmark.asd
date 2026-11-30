@@ -5,4 +5,8 @@
                (:module "trig"
                 :components ((:file "problem")))
                (:module "caviar"
+                :components ((:file "problem")))
+               (:module "matmul"
+                :components ((:file "problem")))
+               (:module "flip-graph"
                 :components ((:file "problem")))))

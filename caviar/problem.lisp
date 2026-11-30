@@ -11,35 +11,13 @@
 
 (defmacro defrw2 (name &body clauses)
   "Like `defrw*', but each (LHS RHS [:guard G] [:bidir B]) clause also gets
-the reverse rule (RHS LHS [:guard G]) when B is true.
-
-A leaf variable (?v) repeated in LHS is renamed apart and checked with EQL in
-the guard: ggs/stochastic does not check repeated leaf variables (as of ggs
-e2d6777), so (/ (?a) (?a)) would match (/ 3 5)."
-  (labels ((leaf-var-p (pat)
-             (and (consp pat) (null (cdr pat))
-                  (symbolp (car pat)) (starts-with #\? (symbol-name (car pat)))))
-           (rename-leaves-apart (lhs rhs &key (guard t))
-             (let ((seen '()) (checks '()) (n 0))
-               (labels ((walk (pat)
-                          (cond ((leaf-var-p pat)
-                                 (let ((var (car pat)))
-                                   (if (member var seen)
-                                       (let ((new (symbolicate var "." (princ-to-string (incf n)))))
-                                         (push `(eql ,var ,new) checks)
-                                         (list new))
-                                       (progn (push var seen) pat))))
-                                ((consp pat) (cons (car pat) (mapcar #'walk (cdr pat))))
-                                (t pat))))
-                 (let ((lhs (walk lhs)))
-                   `(,lhs ,rhs :guard ,(if checks `(and ,@(reverse checks) ,guard) guard)))))))
-    `(defrw* ,name
-       ,@(mapcan (lambda (clause)
-                   (destructuring-bind (lhs rhs &key (guard t) bidir) clause
-                     (cons (rename-leaves-apart lhs rhs :guard guard)
-                           (when bidir
-                             (list (rename-leaves-apart rhs lhs :guard guard))))))
-                 clauses))))
+the reverse rule (RHS LHS [:guard G]) when B is true."
+  `(defrw* ,name
+     ,@(mapcan (lambda (clause)
+                 (destructuring-bind (lhs rhs &key (guard t) bidir) clause
+                   (list* `(,lhs ,rhs :guard ,guard)
+                          (when bidir `((,rhs ,lhs :guard ,guard))))))
+               clauses)))
 
 (defmacro compare (c c1 op)
   `(and (typep ,c 'fixnum) (typep ,c1 'fixnum)
