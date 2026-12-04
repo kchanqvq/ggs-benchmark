@@ -12,7 +12,5 @@
                             :lhs (read-from-string line t nil :start (1+ tab))))))))
 
 (defun write-problems (file problems)
-  (with-open-file (s file :direction :output :if-exists :supersede)
-    (dolist (p (remove-duplicates problems :test 'equal :key (lambda (x) (getf x :lhs))))
-      (write p :stream s :pretty nil)
-      (terpri s))))
+  (write-instance-file
+   file (remove-duplicates problems :test 'equal :key (lambda (x) (getf x :lhs)))))

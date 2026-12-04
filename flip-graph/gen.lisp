@@ -16,15 +16,13 @@
 
 (defun write-problems (file sizes)
   "SIZES is a list of (M N P RANK), RANK being the best known rank over GF(2)."
-  (with-open-file (s file :direction :output :if-exists :supersede)
-    (loop for (m n p rank) in sizes
-          do (write (list :name (symbolicate (format nil "M~aX~aX~a" m n p))
-                          :lhs (matmul-term m n p) :target-cost rank)
-                    :stream s :pretty nil)
-             (terpri s))))
+  (write-instance-file
+   file (loop for (m n p rank) in sizes
+              collect (list :name (symbolicate (format nil "M~aX~aX~a" m n p))
+                            :lhs (matmul-term m n p) :target-cost rank))))
 
-;;; instance.sexp was written by
+;;; instance.cpk was written by
 #+nil
-(write-problems "instance.sexp"
+(write-problems "instance.cpk"
                 '((2 2 2 7) (2 2 3 11) (2 2 4 14) (2 3 3 15) (2 3 4 20) (2 4 4 26)
                   (3 3 3 23) (3 3 4 29) (3 4 4 38) (4 4 4 47)))

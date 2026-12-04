@@ -22,9 +22,7 @@
 
 (defun write-problems (file chains)
   "CHAINS is a list of (NAME DIMS)."
-  (with-open-file (s file :direction :output :if-exists :supersede)
-    (loop for (name dims) in chains
-          do (write (list :name name :lhs (make-matmul-term dims)
-                          :target-cost (optimal-cost dims))
-                    :stream s :pretty nil)
-             (terpri s))))
+  (write-instance-file
+   file (loop for (name dims) in chains
+              collect (list :name name :lhs (make-matmul-term dims)
+                            :target-cost (optimal-cost dims)))))

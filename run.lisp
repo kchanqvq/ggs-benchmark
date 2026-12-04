@@ -2,7 +2,7 @@
     (:use #:cl #:ggs #:alexandria)
   (:import-from #:metabang-bind #:bind)
   (:import-from #:serapeum #:eval-always #:lret #:plist-keys #:plist-values)
-  (:export #:defbenchmark #:run-problems))
+  (:export #:defbenchmark #:run-problems #:write-instance-file))
 
 (in-package :ggs-benchmark)
 
@@ -17,18 +17,23 @@
       (error "Missing ~S from ~S" indicator symbol))))
 
 (defun default-instance-file (benchmark-name)
-  (merge-pathnames "instance.sexp"
+  (merge-pathnames "instance.cpk"
                    (asdf:component-pathname
                     (asdf:find-component "ggs-benchmark" benchmark-name))))
 
-(defun read-default-instance-file (benchmark-name)
-  (uiop:read-file-forms (default-instance-file benchmark-name) :external-format :latin-1))
+(defun write-instance-file (file instances)
+  "Write the list INSTANCES to FILE with conspack. Shared subterms stay shared."
+  (conspack:tracking-refs ()
+    (conspack:encode-to-file instances file)))
+
+(defun read-instance-file (file)
+  (first (conspack:decode-file file)))
 
 (defmacro defbenchmark (name ruleset cost-analysis
-                        &rest args &key analyses (instances (read-default-instance-file name))
-                                     target-cost eqsat-pulse
+                        &rest args &key analyses (instances nil instances-p)
+                                     target-cost backends eqsat-pulse
                                      soft-stall soft-walk hard-walk max-stall)
-  (declare (ignore target-cost eqsat-pulse
+  (declare (ignore target-cost backends eqsat-pulse
                    soft-stall soft-walk hard-walk max-stall))
   `(progn
      (precompile-eqsat-rule-set ,ruleset)
@@ -38,7 +43,8 @@
            (list* :ruleset ',ruleset
                   :cost-analysis ',cost-analysis
                   :analyses ',(remove-duplicates (cons cost-analysis (ensure-list analyses)))
-                  :instances ',instances
+                  ;; The default instance file is read at load time
+                  :instances ,(if instances-p `',instances `(read-instance-file (default-instance-file ,name)))
                   ',(remove-from-plist args :analyses :instances)))))
 
 ;;; FIXME: remove this polyfill once term backend is implemented
@@ -143,7 +149,7 @@ that returns the cost history when called without argument."
 (defmethod run-backend ((backend (eql :storw)) benchmark problem
                         &key max-time nproc workers early-stop)
   (bind (((:plist ruleset cost-analysis analyses
-                  (soft-stall _ 100) (soft-walk _ nil)
+                  (soft-stall _ 100) (soft-walk _ 0)
                   (hard-walk _ soft-walk) (max-stall _ 16000))
           (get-required benchmark 'benchmark)))
     (stochastic-search (getf-required problem :lhs) ruleset cost-analysis
@@ -195,7 +201,8 @@ that returns the cost history when called without argument."
 
 (defun run-problems (benchmark &key (max-time 5) (nproc 1) (numa 1) (early-stop t) subset
                                  (prefix (string-downcase (symbol-name benchmark)))
-                                 (backends '(:eqsat-backoff :eqsat-pulsing :storw)))
+                                 (backends (getf (get-required benchmark 'benchmark) :backends
+                                                 '(:eqsat-backoff :eqsat-pulsing :storw))))
   (let ((streams (mapcar (lambda (backend)
                            (open (format nil "~A-~(~A~).csv" prefix backend)
                                  :direction :output :external-format :latin-1 :if-exists :supersede))
@@ -203,7 +210,9 @@ that returns the cost history when called without argument."
         (workers (and (> numa 1)
                       (make-numa-workers numa :heap (* (ceiling nproc numa) 1000))))
         (problems (subset-instances (getf-required (get-required benchmark 'benchmark) :instances)
-                                    subset)))
+                                    subset))
+        ;; Terms may be DAGs
+        (*print-circle* t))
     (unwind-protect
          (dolist (p problems)
            (format t "TARGET-COST: ~a " (problem-target-cost benchmark p))

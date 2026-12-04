@@ -1,5 +1,5 @@
 (asdf:defsystem #:ggs-benchmark
-  :depends-on (:ggs :alexandria)
+  :depends-on (:ggs :alexandria :float-features :cl-conspack)
   :serial t
   :components ((:file "run")
                (:module "trig"
@@ -9,4 +9,6 @@
                (:module "matmul"
                 :components ((:file "problem")))
                (:module "flip-graph"
+                :components ((:file "problem")))
+               (:module "e-syn"
                 :components ((:file "problem")))))
